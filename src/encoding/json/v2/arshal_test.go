@@ -10080,3 +10080,27 @@ func TestNilPanic(t *testing.T) {
 	checkPanic("UnmarshalRead", "nil io.Reader", func() { UnmarshalRead(nil, new(any)) })
 	checkPanic("UnmarshalDecode", "nil jsontext.Decoder", func() { UnmarshalDecode(nil, new(any)) })
 }
+
+type failingReader struct {
+	calls int
+	first error
+}
+
+func (r *failingReader) Read([]byte) (int, error) {
+	r.calls++
+	if r.calls == 1 {
+		return 0, r.first
+	}
+	return 0, errors.New("unexpected retry")
+}
+
+func TestUnmarshalReadFirstError(t *testing.T) {
+	for _, prefix := range []string{"", "[", "[1,", `{"a":`, `{"a":[`} {
+		r := &failingReader{first: errors.New("first read error")}
+		var v any
+		err := UnmarshalRead(io.MultiReader(strings.NewReader(prefix), r), &v)
+		if !errors.Is(err, r.first) || r.calls != 1 {
+			t.Errorf("after %q: got %v in %d failed reads, want first error in one read", prefix, err, r.calls)
+		}
+	}
+}

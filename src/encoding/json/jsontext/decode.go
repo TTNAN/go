@@ -338,6 +338,10 @@ func (d *Decoder) PeekKind() Kind {
 }
 func (d *decoderState) PeekKind() Kind {
 	// Check whether we have a cached peek result.
+	// Preserve a reader error until the next read consumes it.
+	if _, ok := d.peekErr.(*ioError); ok {
+		return invalidKind
+	}
 	if d.peekPos > 0 {
 		return Kind(d.buf[d.peekPos]).normalize()
 	}
